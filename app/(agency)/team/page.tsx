@@ -1,8 +1,16 @@
 import { requireStaff } from '@/lib/auth'
 import { createServerSupabase } from '@/lib/supabase'
-import { canInviteUsers, isAdmin, ROLE_LABELS, type MemberRole } from '@/lib/permissions'
+import {
+  canInviteUsers,
+  canManageMembers,
+  isAdmin,
+  ROLE_LABELS,
+  type MemberRole,
+} from '@/lib/permissions'
+import { updateMemberPhone } from './actions'
 
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -29,6 +37,10 @@ import {
  * Note on emails: a member's email lives in auth.users, which RLS does
  * not expose to the browser. We show the name and role instead. Pending
  * invitations DO carry an email, because we stored it ourselves.
+ *
+ * Note on phone numbers (US-28): profiles.phone can't be selected
+ * directly. member_phones() returns them, and only to staff of this
+ * agency (NFR-SEC-09). Only the owner sees the edit box.
  */
 
 function formatDate(value: string | null) {
@@ -66,8 +78,14 @@ function EmptyState({
   )
 }
 
-export default async function TeamPage() {
+export default async function TeamPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; saved?: string }>
+}) {
   const { membership } = await requireStaff()
+  const { error, saved } = await searchParams
+  const canEditPhones = canManageMembers(membership.role)
   const supabase = await createServerSupabase()
 
   // RLS already limits memberships to this user's agencies, but filtering
@@ -75,10 +93,20 @@ export default async function TeamPage() {
   const { data: members } = await supabase
     .from('memberships')
     .select(
-      'id, role, is_active, created_at, profiles(full_name), client_companies(company_name)'
+      'id, user_id, role, is_active, created_at, profiles(full_name), client_companies(company_name)'
     )
     .eq('org_id', membership.orgId)
     .order('created_at', { ascending: true })
+
+  const { data: phoneRows } = await supabase.rpc('member_phones', {
+    p_org: membership.orgId,
+  })
+  const phones = new Map<string, string | null>(
+    (phoneRows ?? []).map((row: { user_id: string; phone: string | null }) => [
+      row.user_id,
+      row.phone,
+    ])
+  )
 
   // Only owners and managers may read invitations (BR-03), so don't even
   // ask unless this user qualifies — an employee would get an empty list
@@ -108,6 +136,17 @@ export default async function TeamPage() {
         {canInviteUsers(membership.role) && <Button>Invite member</Button>}
       </div>
 
+      {error && (
+        <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {saved && !error && (
+        <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
+          {saved}
+        </p>
+      )}
+
       {/* Members */}
       <section className="space-y-3">
         <h2 className="text-sm font-medium text-muted-foreground">Members</h2>
@@ -129,6 +168,7 @@ export default async function TeamPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Role</TableHead>
+                  <TableHead>Phone</TableHead>
                   <TableHead>Client company</TableHead>
                   <TableHead>Joined</TableHead>
                   <TableHead className="text-right">Status</TableHead>
@@ -158,6 +198,38 @@ export default async function TeamPage() {
                       </TableCell>
                       <TableCell>
                         <RoleBadge role={member.role} />
+                      </TableCell>
+                      <TableCell>
+                        {canEditPhones ? (
+                          <form
+                            action={updateMemberPhone}
+                            className="flex items-center gap-2"
+                          >
+                            <input
+                              type="hidden"
+                              name="userId"
+                              value={member.user_id}
+                            />
+                            <Input
+                              name="phone"
+                              type="tel"
+                              defaultValue={phones.get(member.user_id) ?? ''}
+                              placeholder="Not added"
+                              minLength={7}
+                              maxLength={20}
+                              required
+                              className="h-8 w-40"
+                              aria-label={`Phone number for ${name}`}
+                            />
+                            <Button type="submit" size="sm" variant="outline">
+                              Save
+                            </Button>
+                          </form>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            {phones.get(member.user_id) ?? '—'}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {member.client_companies?.company_name ?? '—'}

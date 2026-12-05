@@ -60,6 +60,20 @@ export default async function RegisterPage({
           </div>
 
           <div className="space-y-2">
+            <Label htmlFor="phone">Phone number</Label>
+            <Input
+              id="phone"
+              name="phone"
+              type="tel"
+              placeholder="+92 300 1234567"
+              autoComplete="tel"
+              minLength={7}
+              maxLength={20}
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
             <Input
               id="password"

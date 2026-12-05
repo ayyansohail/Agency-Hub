@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { requireStaff } from '@/lib/auth'
 import { AgencyNav } from '@/components/agency-nav'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -39,9 +40,16 @@ export default async function AgencyLayout({
           <span className="hidden text-sm text-muted-foreground sm:inline">
             {membership.orgName}
           </span>
-          <Avatar className="size-7">
-            <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-          </Avatar>
+          <Link
+            href="/profile"
+            className="flex items-center gap-2 rounded-md text-sm text-muted-foreground hover:text-foreground"
+            title="My profile"
+          >
+            <Avatar className="size-7">
+              <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+            </Avatar>
+            <span className="hidden lg:inline">Profile</span>
+          </Link>
         </div>
       </header>
 

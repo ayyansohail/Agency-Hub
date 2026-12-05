@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { createServerSupabase } from '@/lib/supabase'
+import { checkPhone } from '@/lib/validation'
 
 function slugify(name: string) {
   const base = name
@@ -29,6 +30,13 @@ export async function register(formData: FormData) {
     fail('All fields are required')
   }
 
+  // FR-AUTH-11, 12: every account needs a valid phone number.
+  const phoneCheck = checkPhone(formData.get('phone'))
+  if (!phoneCheck.ok) {
+    fail(phoneCheck.error)
+  }
+  const phone = phoneCheck.phone
+
   // NFR-SEC-06: passwords are at least ten characters.
   if (password.length < 10) {
     fail('Password must be at least 10 characters')
@@ -40,7 +48,8 @@ export async function register(formData: FormData) {
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { full_name: fullName } },
+    // The signup trigger copies full_name and phone into profiles.
+    options: { data: { full_name: fullName, phone } },
   })
 
   if (signUpError) {

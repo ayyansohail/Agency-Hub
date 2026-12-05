@@ -27,6 +27,7 @@ AgencyHub is a multi-tenant web platform for creative agencies. An agency regist
 - **Tailwind CSS v4**
 - **shadcn/ui** (Radix UI, Nova preset) — components live in `components/ui`
 - **Supabase** — Postgres, Auth, Storage, Realtime
+- **Gmail SMTP via Nodemailer** — outgoing email (invitations, notifications), sent through `lib/email.ts`
 - **Vercel** — hosting, auto-deploys from `main`
 
 Note: this project uses `proxy.ts` at the root, not `middleware.ts` (Next.js 16 renamed it). Don't recreate `middleware.ts`.
@@ -39,11 +40,13 @@ Note: this project uses `proxy.ts` at the root, not `middleware.ts` (Next.js 16 
 /app
   page.tsx                      landing
   /login                        sign in
-  /register                     create agency
-  /invite/[token]               accept invitation
+  /register                     create agency (asks for a phone number)
+  /invite/[token]               accept invitation (asks for a phone number)
+  /complete-profile             asks existing users for a phone number (US-28)
   /forgot-password
   /reset-password
-  /admin                        platform admin only
+  /admin                        platform admin only — not in Sprint 2
+  /api/test-email               development-only email check
 
   /(agency)                     agency workspace — shared sidebar layout
     /dashboard
@@ -51,36 +54,53 @@ Note: this project uses `proxy.ts` at the root, not `middleware.ts` (Next.js 16 
     /clients/[id]
     /projects
     /projects/[id]
-    /tasks
+    /tasks                      task list
+    /tasks/board                drag-and-drop board
+    /tasks/mine                 the signed-in employee's own tasks
     /deliverables
+    /deliverables/[id]          versions, agency side
     /messages
     /activity
+    /time                       time tracking
     /reports
+    /reports/time               time report
+    /reports/workload           weekly workload
     /team                       members and invitations
+    /profile                    my profile — own name, phone, timezone
     /settings
 
   /(client)                     client portal — its own minimal layout
     /portal
     /portal/projects/[id]
-    /portal/deliverables/[id]
+    /portal/deliverables/[id]   review, approve, request changes
     /portal/messages
+    /portal/profile             my profile — the client's own details
 
 /components
   /ui                           shadcn components — do not hand-edit
+  agency-nav.tsx                workspace sidebar
+  task-form.tsx                 task creation form — used by /tasks
+  client-visibility.tsx         client visibility settings — used by /projects/[id]
+  version-history.tsx           version list — used by both deliverable pages
 /lib
   supabase.ts                   database clients
   auth.ts                       session and role helpers
   permissions.ts                role capability checks
+  email.ts                      sending email (server only)
+  validation.ts                 shared input checks, e.g. phone numbers (US-28)
   utils.ts                      shadcn's cn() helper
-/supabase/migrations            001_schema.sql, 002_rls.sql, 003_seed.sql
+/supabase/migrations            001_schema, 002_rls, 003_seed, 004_performance,
+                                005_create_agency, 006_phone, 007_invitations
+/.github/workflows              ci.yml, keepalive.yml
 proxy.ts                        session refresh
 ```
 
 Rules:
 - A page is always `page.tsx`; the folder name is the URL.
 - `(agency)` and `(client)` are route groups — the parentheses don't appear in the URL, they just apply different layouts.
-- **Nobody edits `/lib` except the tech lead.** If you need a new helper, ask.
+- **Nobody edits `/lib` except Moiz.** If you need a new helper, ask.
 - **Nobody hand-edits `components/ui`.** Those are generated.
+- **Shared screens are split into components** so two people never edit the same page at once. `task-form.tsx`, `client-visibility.tsx` and `version-history.tsx` are each built by one person and imported into another person's page.
 
 ---
 
@@ -89,12 +109,13 @@ Rules:
 Every tenant-owned table carries `org_id`. All ids are `uuid`.
 
 ```
-profiles              id (= auth user id), full_name, avatar_url, timezone,
+profiles              id (= auth user id), full_name, phone, avatar_url, timezone,
                       is_platform_admin, created_at
 
 organizations         id, name, slug, logo_url, accent_color, is_active, created_at
 
-client_companies      id, org_id, company_name, contact_email, is_archived, created_at
+client_companies      id, org_id, company_name, contact_email, contact_phone,
+                      is_archived, created_at
 
 memberships           id, org_id, user_id, role, client_id, is_active, created_at
                       role: 'owner' | 'manager' | 'employee' | 'client'
@@ -150,6 +171,26 @@ notification_preferences  user_id, daily_digest
 webhook_endpoints     id, org_id, url, events, is_active
 ```
 
+**Telephone numbers (US-28).** `profiles.phone` is required for every user in all four roles, but the column allows null, because accounts created before the requirement have none. The application enforces it: a signed-in user with no number is sent to `/complete-profile` and can't go anywhere else until they save one. `client_companies.contact_phone` is optional. Check both with `isValidPhone()` from `lib/validation.ts` before saving.
+
+`profiles.phone` **can't be selected directly** — the column is withheld so clients can't read staff numbers. Use these instead:
+
+```ts
+// your own number (null = still needs adding)
+const { data: phone } = await supabase.rpc('my_phone')
+
+// everyone's numbers in an agency, for the Team page — empty for clients
+const { data } = await supabase.rpc('member_phones', { p_org: membership.orgId })
+
+// save your own number
+await supabase.from('profiles').update({ phone }).eq('id', user.id)
+
+// owner changes another member's number
+await supabase.rpc('set_member_phone', { p_org: membership.orgId, p_user: memberId, p_phone: phone })
+```
+
+**Never `select('*')` on `profiles`** — it fails, because `*` includes the withheld column. Name the columns you need: `profiles(full_name, avatar_url)`.
+
 **Relationships:** one organization has many memberships, client companies and projects. One client company has many projects. One project has many tasks and deliverables. One deliverable has many versions. One version has many files and review decisions.
 
 ---
@@ -167,6 +208,7 @@ What that means for you:
 - **Clients never see** `time_entries`, `checkins`, `client_companies` or any other agency's data.
 - **Only `owner` and `manager` can invite people** or create projects.
 - **Visibility defaults to internal** — `client_visible` defaults to `false`, `internal_only` defaults to `true`.
+- **Telephone numbers:** a user always sees and edits their own. Anyone else's number is visible only to owner, manager and employee of the same agency — never to a client, and never in the activity feed, notifications or logs. The database enforces this: the column can't be selected directly, and `member_phones()` returns nothing to a client. See the telephone note in section 4.
 
 ---
 
@@ -205,6 +247,7 @@ type CurrentUser = {
   id: string
   email: string
   fullName: string | null
+  phone: string | null      // added with US-28 — read through my_phone()
   avatarUrl: string | null
   isPlatformAdmin: boolean
 }
@@ -239,6 +282,35 @@ import {
 ```
 
 All take a `MemberRole` and return a boolean. Use them to hide or disable UI. They are convenience, not security — RLS is what actually enforces access.
+
+### `lib/email.ts` — server only
+
+```ts
+import { sendEmail, emailLayout, emailButton } from '@/lib/email'
+
+const result = await sendEmail({
+  to: 'person@example.com',
+  subject: 'You are invited to Northline Creative Collective',
+  html: emailLayout(`<p>You have been invited to join.</p>${emailButton('Accept invitation', url)}`),
+})
+
+if (!result.ok) {
+  // the email failed; log it, but don't fail the whole action
+}
+```
+
+`sendEmail` never throws — it returns `{ ok: true }` or `{ ok: false, error }`. Never import this file into a client component: it holds the email credentials.
+
+### `lib/validation.ts` — coming with US-28
+
+```ts
+import { isValidPhone } from '@/lib/validation'
+
+isValidPhone('+92 300 1234567')   // true
+isValidPhone('12345')             // false — too short
+```
+
+A valid number is 7 to 20 characters: digits, an optional leading `+`, and spaces or dashes. Use it in every server action that saves a phone number, and show the error under the field.
 
 ---
 
@@ -291,7 +363,7 @@ Also read `app/(agency)/layout.tsx` to see how the workspace shell wraps every p
 
 ### Agency workspace — `app/(agency)/layout.tsx`
 
-- **Top bar:** "AgencyHub" on the left; Search, Help, Profile on the right
+- **Top bar:** "AgencyHub" on the left; Search, Help, Profile on the right. Profile opens `/profile`
 - **Left sidebar, fixed:** Dashboard · Clients · Projects · Tasks · Deliverables · Messages · Activity · Reports · Team · Settings
 - Active item is highlighted
 - **Main content** to the right of the sidebar
@@ -302,12 +374,14 @@ Deliberately different, and this matters:
 
 - **Top bar shows the AGENCY'S NAME**, not "AgencyHub"
 - **No sidebar.** Horizontal tabs only: Home · Projects · Messages
+- A Profile link in the top bar opens `/portal/profile`
 - No internal terminology, no agency navigation
 - Must be fully usable at 360px width
 
 ### Auth pages
 
 - **No navigation at all.** Centred card on an empty background
+- Applies to login, register, invitation acceptance, forgot and reset password, and `/complete-profile`
 - Card contains: "AgencyHub" wordmark, a heading, the fields, one primary button, and secondary links below
 
 ---
@@ -318,7 +392,7 @@ Plain, quiet, functional. Think Supabase or Linear — not a marketing site.
 
 - **Neutral backgrounds**, subtle borders, generous whitespace
 - **One accent colour**, used only for primary actions and active nav
-- **Plain readable type.** The Geist font is already configured — don't add fonts
+- **Plain readable type.** The font is set once in `app/globals.css` — don't add fonts
 - **No gradients, no shadows beyond a hairline border, no decorative icons**
 - Cards are a 1px border and a small radius, not a drop shadow
 
@@ -346,7 +420,7 @@ In `components/ui`, import as `@/components/ui/<name>`:
 
 `button` · `input` · `label` · `card` · `table` · `dialog` · `dropdown-menu` · `select` · `textarea` · `badge` · `avatar` · `separator` · `sonner`
 
-**Never write a raw `<button>`, `<input>`, `<select>` or `<table>`.** Use these. If you need a component that isn't listed, ask the tech lead to add it rather than building your own.
+**Never write a raw `<button>`, `<input>`, `<select>` or `<table>`.** Use these. If you need a component that isn't listed, ask Moiz to add it rather than building your own.
 
 Use `sonner` for toasts: `import { toast } from 'sonner'`.
 
@@ -403,5 +477,7 @@ Seeded in the database. Password for all six: `123456`
 | client@northline.test | client (Northstar Ltd) | Northline |
 | owner@brightside.test | owner | Brightside |
 | client@brightside.test | client (Meridian Health) | Brightside |
+
+None of these accounts has a phone number yet. Once US-28 is merged, each will be asked for one at first sign-in — enter any valid number, such as `+92 300 0000001`.
 
 Two agencies exist deliberately. Always test that a Northline user cannot see any Brightside data, and that `client@northline.test` cannot see the Urban Foods project or the task named "Internal budget note".
