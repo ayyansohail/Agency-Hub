@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { requireStaff } from '@/lib/auth'
 import { createServerSupabase } from '@/lib/supabase'
 import {
@@ -116,11 +117,15 @@ export default async function TeamPage({
   const { data: invitations } = canSeeInvitations
     ? await supabase
         .from('invitations')
-        .select('id, email, role, status, expires_at, created_at')
+        .select('id, email, role, status, token, expires_at, created_at')
         .eq('org_id', membership.orgId)
         .eq('status', 'pending')
         .order('created_at', { ascending: false })
     : { data: null }
+
+  // Invite links shown to owners and managers, so a link can be sent by
+  // hand if the email didn't arrive.
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
   return (
     <div className="space-y-8">
@@ -133,7 +138,11 @@ export default async function TeamPage({
           </p>
         </div>
 
-        {canInviteUsers(membership.role) && <Button>Invite member</Button>}
+        {canInviteUsers(membership.role) && (
+          <Button asChild>
+            <Link href="/team/invite">Invite member</Link>
+          </Button>
+        )}
       </div>
 
       {error && (
@@ -157,7 +166,9 @@ export default async function TeamPage({
             description="Invite your first team member to get started."
             action={
               canInviteUsers(membership.role) ? (
-                <Button>Invite member</Button>
+                <Button asChild>
+                  <Link href="/team/invite">Invite member</Link>
+                </Button>
               ) : null
             }
           />
@@ -276,6 +287,7 @@ export default async function TeamPage({
                     <TableHead>Role</TableHead>
                     <TableHead>Sent</TableHead>
                     <TableHead>Expires</TableHead>
+                    <TableHead>Invite link</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -292,6 +304,14 @@ export default async function TeamPage({
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {formatDate(invite.expires_at)}
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          readOnly
+                          value={`${siteUrl}/invite/${invite.token}`}
+                          className="h-8 w-64 font-mono text-xs"
+                          aria-label={`Invite link for ${invite.email}`}
+                        />
                       </TableCell>
                     </TableRow>
                   ))}
