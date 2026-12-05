@@ -83,14 +83,17 @@ Note: this project uses `proxy.ts` at the root, not `middleware.ts` (Next.js 16 
   client-visibility.tsx         client visibility settings — used by /projects/[id]
   version-history.tsx           version list — used by both deliverable pages
 /lib
-  supabase.ts                   database clients
+  supabase.ts                   database clients (server)
+  supabase-browser.ts           database client for 'use client' components
+  storage.ts                    deliverable file limits, allowed types, signed links
   auth.ts                       session and role helpers
   permissions.ts                role capability checks
   email.ts                      sending email (server only)
   validation.ts                 shared input checks, e.g. phone numbers (US-28)
   utils.ts                      shadcn's cn() helper
 /supabase/migrations            001_schema, 002_rls, 003_seed, 004_performance,
-                                005_create_agency, 006_phone, 007_invitations
+                                005_create_agency, 006_phone, 007_invitations,
+                                008_storage — new files take the next free number
 /.github/workflows              ci.yml, keepalive.yml
 proxy.ts                        session refresh
 ```

@@ -104,6 +104,10 @@ won't work with ours.
 - **Never** commit or share `.env.local`, and never paste it into any AI.
 - **Never** `select('*')` from `profiles` — it fails. Name the columns.
 - Build before every push.
+- A database change goes in a new file in `supabase\migrations\`, named with
+  the next free number. Tell Moiz before running it in Supabase.
+- In a `'use client'` component, import `createClient` from
+  `@/lib/supabase-browser`, not `@/lib/supabase`.
 
 ---
 

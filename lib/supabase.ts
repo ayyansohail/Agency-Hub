@@ -1,6 +1,11 @@
 import { createBrowserClient, createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 
+/**
+ * Browser client. In a 'use client' component import createClient from
+ * '@/lib/supabase-browser' instead — this file also imports next/headers,
+ * which breaks client bundles.
+ */
 export function createClient() {
   return createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
