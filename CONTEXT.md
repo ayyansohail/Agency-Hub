@@ -90,10 +90,12 @@ Note: this project uses `proxy.ts` at the root, not `middleware.ts` (Next.js 16 
   permissions.ts                role capability checks
   email.ts                      sending email (server only)
   validation.ts                 shared input checks, e.g. phone numbers (US-28)
+  task-status.ts                task statuses and allowed moves (US-10), safe anywhere
   utils.ts                      shadcn's cn() helper
 /supabase/migrations            001_schema, 002_rls, 003_seed, 004_performance,
                                 005_create_agency, 006_phone, 007_invitations,
-                                008_storage — new files take the next free number
+                                008_storage, 009_review, 010_messages, 011_realtime —
+                                new files take the next free number
 /.github/workflows              ci.yml, keepalive.yml
 proxy.ts                        session refresh
 ```
@@ -222,7 +224,7 @@ Import these rather than writing your own.
 ### `lib/supabase.ts`
 
 ```ts
-import { createClient } from '@/lib/supabase'           // client components
+import { createClient } from '@/lib/supabase-browser'   // client components ('use client')
 import { createServerSupabase } from '@/lib/supabase'   // server components & actions
 
 const supabase = await createServerSupabase()
@@ -304,7 +306,7 @@ if (!result.ok) {
 
 `sendEmail` never throws — it returns `{ ok: true }` or `{ ok: false, error }`. Never import this file into a client component: it holds the email credentials.
 
-### `lib/validation.ts` — coming with US-28
+### `lib/validation.ts`
 
 ```ts
 import { isValidPhone } from '@/lib/validation'

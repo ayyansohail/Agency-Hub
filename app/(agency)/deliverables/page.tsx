@@ -130,7 +130,11 @@ export default async function DeliverablesPage({
 
                   return (
                     <TableRow key={d.id}>
-                      <TableCell className="font-medium">{d.title}</TableCell>
+                      <TableCell className="font-medium">
+                        <Link href={`/deliverables/${d.id}`} className="hover:underline">
+                          {d.title}
+                        </Link>
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{d.projects?.name ?? '—'}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {latest ? `v${latest.version_no}` : 'Nothing yet'}
