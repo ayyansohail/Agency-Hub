@@ -15,9 +15,8 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/clients', label: 'Clients' },
   { href: '/projects', label: 'Projects' },
-  // The board is the main task view. Once the task list (/tasks) exists,
-  // link it from the board page.
-  { href: '/tasks/board', label: 'Tasks' },
+  // The task list; the board (/tasks/board) is linked from it.
+  { href: '/tasks', label: 'Tasks' },
   { href: '/deliverables', label: 'Deliverables' },
   { href: '/messages', label: 'Messages' },
   { href: '/activity', label: 'Activity' },

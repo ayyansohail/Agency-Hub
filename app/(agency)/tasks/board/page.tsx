@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { requireStaff } from '@/lib/auth'
 import { createServerSupabase } from '@/lib/supabase'
 import { isAdmin } from '@/lib/permissions'
@@ -7,8 +8,8 @@ import { TaskBoard, type BoardTask } from '@/components/task-board'
  * Task board (US-08, FR-PRJ-08, wireframe page 16).
  *
  * Every open task in the agency, one column per status. Filter to one
- * project with ?project=<id>. Creating tasks is Bilal's form (US-07);
- * this page only moves them.
+ * project with ?project=<id>. Same tasks as the list view.
+ * this page only moves them. The list (/tasks) has create and edit.
  */
 export default async function TaskBoardPage({
   searchParams,
@@ -72,6 +73,13 @@ export default async function TaskBoardPage({
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href={`/tasks${project ? `?project=${project}` : ''}`}
+          className="h-9 rounded-md border border-input px-3 text-sm leading-9 hover:bg-muted"
+        >
+          List view
+        </Link>
         <form className="flex items-center gap-2">
           <label htmlFor="project" className="text-sm text-muted-foreground">
             Project
@@ -96,6 +104,7 @@ export default async function TaskBoardPage({
             Show
           </button>
         </form>
+        </div>
       </div>
 
       {/* key resets the board's local state when the filter changes */}

@@ -94,7 +94,8 @@ Note: this project uses `proxy.ts` at the root, not `middleware.ts` (Next.js 16 
   utils.ts                      shadcn's cn() helper
 /supabase/migrations            001_schema, 002_rls, 003_seed, 004_performance,
                                 005_create_agency, 006_phone, 007_invitations,
-                                008_storage, 009_review, 010_messages, 011_realtime —
+                                008_storage, 009_review, 010_messages, 011_realtime,
+                                012_task_email —
                                 new files take the next free number
 /.github/workflows              ci.yml, keepalive.yml
 proxy.ts                        session refresh

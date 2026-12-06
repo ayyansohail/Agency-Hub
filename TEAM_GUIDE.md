@@ -73,10 +73,10 @@ Only edit your own files. If you need to change someone else's, ask them.
 
 | Person | Files |
 |---|---|
-| **Moiz** | `lib\*`, `supabase\migrations\*`, login, register, invitations, profile pages, client portal, deliverables (upload, review, version history), dashboard, `app\(agency)\tasks\board\` (drag-and-drop board and status rules), `app\(agency)\messages\` |
-| **Bilal** | `app\(agency)\clients\`, `app\(agency)\projects\`, `app\(agency)\tasks\` (not `board\`), `app\(agency)\time\`, `app\(agency)\reports\`, `components\task-form.tsx` |
+| **Moiz** | `lib\*`, `supabase\migrations\*`, login, register, invitations, profile pages, client portal, deliverables (upload, review, version history), dashboard, tasks (`app\(agency)\tasks\` list, new, edit, board; `components\task-form.tsx`), `app\(agency)\messages\` |
+| **Bilal** | `app\(agency)\clients\`, `app\(agency)\projects\`, my-tasks view in a new `app\(agency)\tasks\mine\` folder, `app\(agency)\time\`, `app\(agency)\reports\` |
 | **Hadi** | Team page member buttons (role, deactivate, revoke), `app\(agency)\activity\`, `components\client-visibility.tsx` |
-| **Mujtaba** | Task assignment and task list in `app\(agency)\tasks\page.tsx` |
+| **Mujtaba** | Scrum Master — no code files |
 | **Ayaan** | `docs\` test cases, `.github\workflows\` |
 
 ### Files two people share
@@ -86,7 +86,6 @@ Agree who goes first. The second person runs `git pull` before starting.
 | File | Who | Who goes first |
 |---|---|---|
 | `app\(agency)\team\page.tsx` | Moiz, Hadi | Moiz (already done) |
-| `app\(agency)\tasks\page.tsx` | Mujtaba, Bilal | Bilal's task form first |
 | `app\(agency)\projects\[id]\page.tsx` | Bilal, Hadi | Bilal's page first |
 | `lib\task-status.ts` | Moiz (made it), Bilal (my-tasks view uses it) | Already done — import it, don't copy it |
 
