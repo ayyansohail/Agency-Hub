@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   // The task list; the board (/tasks/board) is linked from it.
   { href: '/tasks', label: 'Tasks' },
   { href: '/tasks/mine', label: 'My Tasks' },
+  { href: '/time', label: 'Time Tracking' },
   { href: '/deliverables', label: 'Deliverables' },
   { href: '/messages', label: 'Messages' },
   { href: '/activity', label: 'Activity' },

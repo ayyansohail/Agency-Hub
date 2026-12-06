@@ -169,6 +169,9 @@ export default async function MyTasksPage({
         </div>
 
         <div className="flex flex-wrap gap-2">
+            <Button asChild>
+  <Link href="/time">Track time</Link>
+</Button>
           <Button asChild variant="outline">
             <Link href="/tasks">
               All tasks
