@@ -236,11 +236,21 @@ export default async function ReportsPage() {
           </p>
         </div>
 
-        <Button asChild variant="outline">
-          <Link href="/time">
-            Time Tracking
-          </Link>
-        </Button>
+       <div className="flex flex-wrap gap-2">
+
+  <Button asChild>
+    <Link href="/reports/workload">
+      Employee Workload
+    </Link>
+  </Button>
+
+  <Button asChild variant="outline">
+    <Link href="/time">
+      Time Tracking
+    </Link>
+  </Button>
+
+</div>
 
       </div>
 

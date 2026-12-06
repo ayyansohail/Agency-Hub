@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { href: '/messages', label: 'Messages' },
   { href: '/activity', label: 'Activity' },
   { href: '/reports', label: 'Reports' },
+  { href: '/reports/workload', label: 'Workload' },
   { href: '/team', label: 'Team' },
   { href: '/settings', label: 'Settings' },
 ]
