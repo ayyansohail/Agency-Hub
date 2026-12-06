@@ -5,6 +5,8 @@ import { createServerSupabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import ProjectMembers from '../project-members'
+<ClientVisibility projectId={id} />
+import ClientVisibility from '@/components/client-visibility'
 
 const STATUS_LABELS: Record<string, string> = {
   planning: 'Planning',
