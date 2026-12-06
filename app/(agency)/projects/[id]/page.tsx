@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth'
 import { createServerSupabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import ProjectMembers from '../project-members'
 
 const STATUS_LABELS: Record<string, string> = {
   planning: 'Planning',
@@ -168,7 +169,9 @@ export default async function ProjectDetailsPage({
           </p>
         </div>
       </div>
-
+    
+    <ProjectMembers projectId={id} />
+    
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">Project tasks</h2>
 
