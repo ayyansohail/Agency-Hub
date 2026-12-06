@@ -139,9 +139,13 @@ export default async function TasksPage({
           </p>
         </div>
         <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link href="/tasks/board">Board view</Link>
-          </Button>
+        <Button asChild variant="outline">
+  <Link href="/tasks/mine">My Tasks</Link>
+</Button>
+
+<Button asChild variant="outline">
+  <Link href="/tasks/board">Board view</Link>
+</Button>
           {canCreateTask(membership.role) && (
             <Button asChild>
               <Link href={`/tasks/new${filters.project ? `?project=${filters.project}` : ''}`}>
