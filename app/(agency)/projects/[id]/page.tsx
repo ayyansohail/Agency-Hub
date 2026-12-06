@@ -5,7 +5,6 @@ import { createServerSupabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import ProjectMembers from '../project-members'
-<ClientVisibility projectId={id} />
 import ClientVisibility from '@/components/client-visibility'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -173,6 +172,9 @@ export default async function ProjectDetailsPage({
       </div>
     
     <ProjectMembers projectId={id} />
+
+    {/* US-06: what the client can see (owners and managers only) */}
+    <ClientVisibility projectId={id} />
     
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">Project tasks</h2>
