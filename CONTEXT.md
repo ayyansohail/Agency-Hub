@@ -5,7 +5,7 @@ Give this whole file to your AI together with your task before it writes
 any code. It describes the real product, database and code conventions, so
 the code that comes back fits what already exists.
 
-Last updated: 6 December 2026 (after US-07).
+Last updated: 6 December 2026 (after US-20 and Bilal's client companies).
 
 ---
 
@@ -98,10 +98,17 @@ New pages should look like these: same layout, spacing and components.
 | US-14–16 | Client reviews, approves, requests changes | `app/(client)/portal/deliverables/[id]` |
 | US-17 | Version history (agency and client) | `components/version-history.tsx`, `app/(agency)/deliverables/[id]` |
 | US-18 | Live project messages | `app/(agency)/messages`, `app/(client)/portal/messages`, `components/message-thread.tsx` |
-| US-20 (part) | Immediate emails on review decisions and assignments | inside the actions above |
+| US-20 | Immediate emails (reviews, decisions, assignments) + daily digest and deadline reminders each morning | actions above; `app/api/cron/daily-digest`, `vercel.json` |
+| US-05 (part) | Client companies: list, create, view, edit, archive, with optional contact phone (Bilal) | `app/(agency)/clients` |
 | US-23 | Client project page | `app/(client)/portal/projects/[id]` |
 | US-24 | Agency dashboard | `app/(agency)/dashboard` |
-| US-28 (part) | Phone number for every user | `app/complete-profile`, profile pages, team page |
+| US-28 | Phone number for every user; optional client company phone | `app/complete-profile`, profile pages, team page, `app/(agency)/clients` |
+
+**Daily digest:** Vercel runs `/api/cron/daily-digest` every morning at
+08:00 Pakistan time (03:00 UTC). It asks the database function
+`daily_digest_data()` who needs what, then emails a summary to everyone
+with something due, overdue or waiting. People who turned the digest off
+still get deadline reminders (FR-COM-06).
 
 Also built: profile pages (`/profile`, `/portal/profile`), team page
 (`/team`), `/no-agency` (signed in but in no agency).
@@ -115,19 +122,17 @@ someone builds them.
 | Story | What it needs | Owner | Build in | Database already has |
 |---|---|---|---|---|
 | US-04 | Owner changes a member's role, deactivates them, revokes pending invitations | Hadi | buttons on `app/(agency)/team/page.tsx` | `memberships.role`, `memberships.is_active`, `invitations.status = 'revoked'` |
-| US-05 | Client companies and projects: list, create, edit, archive; add people to a project | Bilal | `app/(agency)/clients`, `app/(agency)/projects` | `client_companies`, `projects`, `project_members` |
+| US-05 (rest) | Projects: list, create, edit, archive; add people to a project (client companies are done) | Bilal | `app/(agency)/projects` | `projects`, `project_members` |
 | US-06 | Admin controls what clients see: task / file / message visibility, show assignee name per project | Hadi | `components/client-visibility.tsx`, project page | `tasks.client_visible`, `projects.show_assignee_to_client` |
 | US-09 | Calendar view of tasks by due date (list view already exists at `/tasks`) | see Trello | `app/(agency)/tasks/calendar` | `tasks.due_date` |
 | US-10 (rest) | "My tasks": the signed-in employee's tasks ordered by due date | Bilal | `app/(agency)/tasks/mine` | use `lib/task-status.ts` and the board's `moveTask` action |
 | US-11 | Comments on tasks, Internal by default | see Trello | a task detail page | `task_comments` (with `internal_only`) |
 | US-19 | Activity feed per project | Hadi | `app/(agency)/activity` | `activity_log` — **nothing writes to it yet**, see note below |
-| US-20 (rest) | Daily digest email (scheduled job) | Moiz | later | `notification_preferences.daily_digest` |
 | US-21 | Log time against tasks; edit / delete own entries | Bilal | `app/(agency)/time` | `time_entries` |
 | US-22 | Weekly workload per employee (open, due this week, overdue, hours vs 40 h) | Bilal | `app/(agency)/reports` | `tasks`, `time_entries` |
 | US-25 | Agencies fully isolated | Ayaan (test only) | — | enforced by RLS already |
-| US-26 | User turns the daily digest off | see Trello | profile pages | `notification_preferences.daily_digest` |
+| US-26 | User turns the daily digest off (the digest already respects the setting) | see Trello | a switch on the profile pages | `notification_preferences.daily_digest` (no row = on) |
 | US-27 | Meeting link on a project, visible to the client | with US-05 | project form + client project page | `projects.meeting_link` |
-| US-28 (rest) | Optional company phone on the client company form | in Bilal's US-05 form | client form | `client_companies.contact_phone` — validate with `checkPhone()` |
 
 **Note for US-19:** the activity feed needs events recorded first (e.g.
 "v5 approved", "task moved to Done"). Two options: insert into
@@ -170,6 +175,7 @@ app/
   no-agency/                          signed in, but not in any agency
   invite/[token]/                     accept an invitation
   api/test-email/route.ts             development-only email check
+  api/cron/daily-digest/route.ts      morning digest + deadline reminders (US-20)
 
   (agency)/                           staff area, sidebar layout
     layout.tsx                        requireStaff() + sidebar
@@ -291,10 +297,10 @@ time_entries            (not used yet — US-21)
 checkins                (not used)
   id, org_id, user_id, entry_date, did, doing, blockers, created_at
 
-notifications           (not used yet)
+notifications           (not used — in-app notification list, FR-COM-07, not built)
   id, org_id, user_id, type, payload, is_urgent, read_at, created_at
 
-notification_preferences  (not used yet — US-20 digest, US-26)
+notification_preferences  read by the digest (US-20); switch to come (US-26)
   user_id, daily_digest (default true)
 
 webhook_endpoints       (not used)
@@ -351,6 +357,7 @@ Helper functions used by the policies (you can call some yourself):
 | `version_agency_emails(p_version)` | agency emails for decision notifications | 008 |
 | `review_version(p_version, p_decision, p_note)` | client approves / requests changes | 009 |
 | `member_email(p_org, p_user)` | a staff member's email, for assignment emails (admins only) | 012 |
+| `daily_digest_data(p_secret)` | everything the morning email needs, per member; only with `CRON_SECRET` | 013 |
 
 **Users' email addresses live in Supabase Auth, not in a table.** To email
 someone, use one of the functions above, or add a new one in a migration.
@@ -395,9 +402,10 @@ records the version. Downloads use 15-minute signed links
 | `010_messages.sql` | stricter message rules (clients can't post internal) |
 | `011_realtime.sql` | messages added to Realtime |
 | `012_task_email.sql` | `member_email()` |
+| `013_digest.sql` | `daily_digest_data()` + private `app_secrets` table holding the cron password |
 
 **To change the database:** create the next file
-(`013_something.sql`), make it safe to run twice (`if not exists`,
+(`014_something.sql`), make it safe to run twice (`if not exists`,
 `create or replace`, `drop policy if exists`), and send it to Moiz to run
 in Supabase. Never edit an old migration.
 
@@ -589,6 +597,7 @@ in section 2.
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` on laptops; the live address on Vercel | everyone, Vercel |
 | `GMAIL_USER` | the Gmail the app sends from | Moiz, Vercel |
 | `GMAIL_APP_PASSWORD` | that Gmail's app password | Moiz, Vercel |
+| `CRON_SECRET` | password for the morning email job; must match `app_secrets` in Supabase | Moiz, Vercel |
 
 Without the two Gmail values the app still works; it just doesn't send
 emails. The app does not use a Supabase service role key.

@@ -85,9 +85,9 @@ Only edit your own folders. Need something changed elsewhere? Ask the owner.
 
 | Person | Stories left | Folders |
 |---|---|---|
-| **Bilal** | US-05 clients + projects (with company phone and meeting link), US-10 my tasks, US-21 time, US-22 workload | `app\(agency)\clients\`, `app\(agency)\projects\`, `app\(agency)\tasks\mine\`, `app\(agency)\time\`, `app\(agency)\reports\` |
+| **Bilal** | US-05 projects (clients done) with meeting link, US-10 my tasks, US-21 time, US-22 workload | `app\(agency)\clients\`, `app\(agency)\projects\`, `app\(agency)\tasks\mine\`, `app\(agency)\time\`, `app\(agency)\reports\` |
 | **Hadi** | US-04 member management, US-06 client visibility, US-19 activity feed | member buttons on `app\(agency)\team\page.tsx`, `components\client-visibility.tsx`, `app\(agency)\activity\` |
-| **Moiz** | US-20 daily digest; database changes | `lib\`, `supabase\migrations\`, everything already built |
+| **Moiz** | Database changes, reviewing pushes | `lib\`, `supabase\migrations\`, everything already built |
 | **Ayaan** | Test cases for every story | `docs\` |
 | **Mujtaba** | Scrum Master | — |
 
@@ -105,7 +105,7 @@ pulling.
 1. `git pull` before you start, `npm run build` before you push.
 2. Never commit or share `.env.local`; never paste it into an AI.
 3. Database change needed? Ask your AI for a new file in
-   `supabase\migrations\` with the next number (013, 014 …) and send it to
+   `supabase\migrations\` with the next number (014, 015 …) and send it to
    Moiz. Don't run SQL in Supabase yourself.
 4. Don't rebuild something that's already listed as built in CONTEXT.md.
 
