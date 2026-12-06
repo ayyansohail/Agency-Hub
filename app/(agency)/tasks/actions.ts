@@ -118,7 +118,7 @@ async function emailAssignee(
       <p style="margin:0 0 20px;font-size:14px;line-height:1.6;">
         ${escapeHtml(assignedBy)} assigned this task to you.
       </p>
-      ${emailButton(`${site}/tasks?task=${taskId}`, 'Open your tasks')}
+      ${emailButton('Open your tasks', `${site}/tasks?task=${taskId}`)}
     `),
   })
 }

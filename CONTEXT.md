@@ -1,328 +1,481 @@
-# AgencyHub — Developer Context
+# AgencyHub — Project Context
 
-Paste this whole file into your AI assistant along with your card description before writing any code. It describes the project's real schema, conventions and components so the code you get back fits.
+**For AI assistants (ChatGPT, Codex, Claude, Copilot …) and for teammates.**
+Give this whole file to your AI together with your task before it writes
+any code. It describes the real product, database and code conventions, so
+the code that comes back fits what already exists.
+
+Last updated: 6 December 2026 (after US-07).
 
 ---
 
-## 1. What the product is
+## 1. What AgencyHub is
 
-AgencyHub is a multi-tenant web platform for creative agencies. An agency registers, invites its employees and its clients, and runs projects in one place. Staff manage tasks, deadlines and deliverables internally. Each client gets a separate, simplified portal limited strictly to their own projects, where they review submitted work and either approve it or request changes.
+A web platform for creative agencies. An agency registers, invites its
+team and its clients, and runs every project in one place:
 
-**The governing rule: visibility defaults to internal.** Nothing reaches a client unless someone has explicitly marked it visible. Every design decision follows from this.
+- **Staff** plan tasks, track deadlines, upload work and talk internally.
+- **Each client** gets a separate, simple portal showing only their own
+  projects, where they review work and either approve it or ask for changes.
 
-**Four roles:**
+Many agencies use the same app ("multi-tenant"). One agency can never see
+another agency's data.
 
-| Role | What they do |
+**The governing rule: everything is internal by default.** Nothing reaches
+a client unless an owner or project manager deliberately makes it visible.
+
+### The four roles
+
+| Role (`member_role`) | Label in the app | What they can do |
+|---|---|---|
+| `owner` | Agency Owner | Everything in their agency: invite, manage members, settings |
+| `manager` | Project Manager | Projects, tasks, assigning work, choosing what clients see, inviting |
+| `employee` | Employee | Work on tasks assigned to them, upload deliverables, message |
+| `client` | Client | Only their own company's projects: review, approve, request changes, message |
+
+Owners and managers are called **admins** in the code (`isAdmin()`); owners,
+managers and employees together are **staff** (`isStaff()`).
+
+---
+
+## 2. How the product works (the main flows)
+
+1. **Register** (`/register`): someone creates an agency and becomes its
+   owner. A phone number is required for everyone.
+2. **Invite** (`/team/invite`): an owner or manager invites people by email
+   with a role. A client invite also names the client company.
+3. **Accept** (`/invite/[token]`): the person creates an account (or logs
+   in) and joins the agency. Clients are added automatically to all of
+   their company's projects.
+4. **Sign in** (`/login`): staff land on `/dashboard`, clients on
+   `/portal`. Anyone without a phone number is sent to `/complete-profile`
+   first.
+5. **Tasks** (`/tasks`, `/tasks/new`, `/tasks/board`): admins create
+   tasks with assignee, due date and priority; the assignee gets an email.
+   Tasks move through statuses on a drag-and-drop board under fixed rules
+   (section 7).
+6. **Deliverables** (`/deliverables`): staff create a deliverable, upload
+   files as a new version (v1, v2 …), then **send it for review**. Clients
+   on that project get an email.
+7. **Client review** (`/portal/deliverables/[id]`): the client sees the
+   files and clicks **Approve** or **Request changes** (a note is
+   required). The agency gets an email straight away. Every version and
+   decision is kept forever as history.
+8. **Messages** (`/messages`, `/portal/messages`): one conversation per
+   project, updating live. Staff messages are **Internal** unless unticked;
+   clients never see internal ones.
+9. **Dashboards:** staff see deadlines, overdue work and what's waiting on
+   clients (`/dashboard`); clients see their project's status,
+   deliverables and visible tasks (`/portal/projects/[id]`).
+
+### Screenshots of the current app
+
+| Agency dashboard | Task board |
 |---|---|
-| `owner` | Registers the agency, invites everyone, full access within their agency |
-| `manager` | Creates projects and tasks, assigns work, controls what the client sees |
-| `employee` | Works on assigned tasks, uploads deliverables, logs time |
-| `client` | Sees only their own projects, reviews deliverables, approves or requests changes |
+| ![Agency dashboard](docs/screenshots/agency-dashboard.png) | ![Task board](docs/screenshots/task-board.png) |
+
+| Client project page | Accept invitation |
+|---|---|
+| ![Client project page](docs/screenshots/client-project-page.png) | ![Accept invitation](docs/screenshots/accept-invitation.png) |
+
+New pages should look like these: same layout, spacing and components.
 
 ---
 
-## 2. Stack
+## 3. What is built and what is left
 
-- **Next.js 16** with App Router, TypeScript, Turbopack
-- **Tailwind CSS v4**
-- **shadcn/ui** (Radix UI, Nova preset) — components live in `components/ui`
-- **Supabase** — Postgres, Auth, Storage, Realtime
-- **Gmail SMTP via Nodemailer** — outgoing email (invitations, notifications), sent through `lib/email.ts`
-- **Vercel** — hosting, auto-deploys from `main`
+### Built (do not rebuild — import and reuse)
 
-Note: this project uses `proxy.ts` at the root, not `middleware.ts` (Next.js 16 renamed it). Don't recreate `middleware.ts`.
+| Story | What it is | Where |
+|---|---|---|
+| US-01 | Register, log in, forgot / reset password | `app/register`, `app/login`, `app/forgot-password`, `app/reset-password`, `app/auth/confirm` |
+| US-02 | Invite staff and clients by email | `app/(agency)/team/invite` |
+| US-03 | Accept invitation, role-based landing, client portal shell | `app/invite/[token]`, `app/(client)` |
+| US-07 | Create, edit, assign, archive tasks; task list with filters | `app/(agency)/tasks` (list, `new`, `[id]/edit`), `components/task-form.tsx` |
+| US-08 | Drag-and-drop task board | `app/(agency)/tasks/board`, `components/task-board.tsx` |
+| US-10 (part) | Task status rules | `lib/task-status.ts` |
+| US-12, US-13 | Upload deliverable versions, send for review, client email | `app/(agency)/deliverables` |
+| US-14–16 | Client reviews, approves, requests changes | `app/(client)/portal/deliverables/[id]` |
+| US-17 | Version history (agency and client) | `components/version-history.tsx`, `app/(agency)/deliverables/[id]` |
+| US-18 | Live project messages | `app/(agency)/messages`, `app/(client)/portal/messages`, `components/message-thread.tsx` |
+| US-20 (part) | Immediate emails on review decisions and assignments | inside the actions above |
+| US-23 | Client project page | `app/(client)/portal/projects/[id]` |
+| US-24 | Agency dashboard | `app/(agency)/dashboard` |
+| US-28 (part) | Phone number for every user | `app/complete-profile`, profile pages, team page |
 
----
+Also built: profile pages (`/profile`, `/portal/profile`), team page
+(`/team`), `/no-agency` (signed in but in no agency).
 
-## 3. Folder structure
+### Left to build
 
-```
-/app
-  page.tsx                      landing
-  /login                        sign in
-  /register                     create agency (asks for a phone number)
-  /invite/[token]               accept invitation (asks for a phone number)
-  /complete-profile             asks existing users for a phone number (US-28)
-  /forgot-password
-  /reset-password
-  /admin                        platform admin only — not in Sprint 2
-  /api/test-email               development-only email check
+The agency menu already links to **Clients, Projects, Activity, Reports
+and Settings**, but those pages don't exist yet — they show a 404 until
+someone builds them.
 
-  /(agency)                     agency workspace — shared sidebar layout
-    /dashboard
-    /clients
-    /clients/[id]
-    /projects
-    /projects/[id]
-    /tasks                      task list
-    /tasks/board                drag-and-drop board
-    /tasks/mine                 the signed-in employee's own tasks
-    /deliverables
-    /deliverables/[id]          versions, agency side
-    /messages
-    /activity
-    /time                       time tracking
-    /reports
-    /reports/time               time report
-    /reports/workload           weekly workload
-    /team                       members and invitations
-    /profile                    my profile — own name, phone, timezone
-    /settings
+| Story | What it needs | Owner | Build in | Database already has |
+|---|---|---|---|---|
+| US-04 | Owner changes a member's role, deactivates them, revokes pending invitations | Hadi | buttons on `app/(agency)/team/page.tsx` | `memberships.role`, `memberships.is_active`, `invitations.status = 'revoked'` |
+| US-05 | Client companies and projects: list, create, edit, archive; add people to a project | Bilal | `app/(agency)/clients`, `app/(agency)/projects` | `client_companies`, `projects`, `project_members` |
+| US-06 | Admin controls what clients see: task / file / message visibility, show assignee name per project | Hadi | `components/client-visibility.tsx`, project page | `tasks.client_visible`, `projects.show_assignee_to_client` |
+| US-09 | Calendar view of tasks by due date (list view already exists at `/tasks`) | see Trello | `app/(agency)/tasks/calendar` | `tasks.due_date` |
+| US-10 (rest) | "My tasks": the signed-in employee's tasks ordered by due date | Bilal | `app/(agency)/tasks/mine` | use `lib/task-status.ts` and the board's `moveTask` action |
+| US-11 | Comments on tasks, Internal by default | see Trello | a task detail page | `task_comments` (with `internal_only`) |
+| US-19 | Activity feed per project | Hadi | `app/(agency)/activity` | `activity_log` — **nothing writes to it yet**, see note below |
+| US-20 (rest) | Daily digest email (scheduled job) | Moiz | later | `notification_preferences.daily_digest` |
+| US-21 | Log time against tasks; edit / delete own entries | Bilal | `app/(agency)/time` | `time_entries` |
+| US-22 | Weekly workload per employee (open, due this week, overdue, hours vs 40 h) | Bilal | `app/(agency)/reports` | `tasks`, `time_entries` |
+| US-25 | Agencies fully isolated | Ayaan (test only) | — | enforced by RLS already |
+| US-26 | User turns the daily digest off | see Trello | profile pages | `notification_preferences.daily_digest` |
+| US-27 | Meeting link on a project, visible to the client | with US-05 | project form + client project page | `projects.meeting_link` |
+| US-28 (rest) | Optional company phone on the client company form | in Bilal's US-05 form | client form | `client_companies.contact_phone` — validate with `checkPhone()` |
 
-  /(client)                     client portal — its own minimal layout
-    /portal
-    /portal/projects/[id]
-    /portal/deliverables/[id]   review, approve, request changes
-    /portal/messages
-    /portal/profile             my profile — the client's own details
-
-/components
-  /ui                           shadcn components — do not hand-edit
-  agency-nav.tsx                workspace sidebar
-  task-form.tsx                 task creation form — used by /tasks
-  client-visibility.tsx         client visibility settings — used by /projects/[id]
-  version-history.tsx           version list — used by both deliverable pages
-/lib
-  supabase.ts                   database clients (server)
-  supabase-browser.ts           database client for 'use client' components
-  storage.ts                    deliverable file limits, allowed types, signed links
-  auth.ts                       session and role helpers
-  permissions.ts                role capability checks
-  email.ts                      sending email (server only)
-  validation.ts                 shared input checks, e.g. phone numbers (US-28)
-  task-status.ts                task statuses and allowed moves (US-10), safe anywhere
-  utils.ts                      shadcn's cn() helper
-/supabase/migrations            001_schema, 002_rls, 003_seed, 004_performance,
-                                005_create_agency, 006_phone, 007_invitations,
-                                008_storage, 009_review, 010_messages, 011_realtime,
-                                012_task_email —
-                                new files take the next free number
-/.github/workflows              ci.yml, keepalive.yml
-proxy.ts                        session refresh
-```
-
-Rules:
-- A page is always `page.tsx`; the folder name is the URL.
-- `(agency)` and `(client)` are route groups — the parentheses don't appear in the URL, they just apply different layouts.
-- **Nobody edits `/lib` except Moiz.** If you need a new helper, ask.
-- **Nobody hand-edits `components/ui`.** Those are generated.
-- **Shared screens are split into components** so two people never edit the same page at once. `task-form.tsx`, `client-visibility.tsx` and `version-history.tsx` are each built by one person and imported into another person's page.
+**Note for US-19:** the activity feed needs events recorded first (e.g.
+"v5 approved", "task moved to Done"). Two options: insert into
+`activity_log` from each server action, or (cleaner) add database
+triggers in a new migration that record events automatically. Agree it
+with Moiz before starting, because it touches existing actions.
 
 ---
 
-## 4. Database schema
+## 4. Tech stack
 
-Every tenant-owned table carries `org_id`. All ids are `uuid`.
+- **Next.js 16** (App Router, TypeScript, server components and server actions)
+- **Tailwind CSS v4** + **shadcn/ui** components in `components/ui`
+- **Supabase**: Postgres database, Auth, Storage (files), Realtime (live messages)
+- **Email**: Gmail SMTP through Nodemailer, in `lib/email.ts`
+- **Vercel**: hosting; every push to `main` deploys automatically
+
+Next.js 16 quirks that matter:
+
+- The request middleware file is **`proxy.ts`** at the root (it refreshes
+  the login session). Don't create `middleware.ts`.
+- `params` and `searchParams` in pages are **Promises** — `await` them.
+- **Never call `revalidatePath()` right before `redirect()`** in a server
+  action. In this version the browser gets stuck on the old page. Just
+  `redirect()`.
+- A `page.tsx` may only export its default component (plus Next's
+  reserved names). Put shared constants and types in `components/` or `lib/`.
+
+---
+
+## 5. Folder structure
 
 ```
-profiles              id (= auth user id), full_name, phone, avatar_url, timezone,
-                      is_platform_admin, created_at
+proxy.ts                              keeps the login session fresh
+app/
+  page.tsx                            landing page
+  login/  register/  forgot-password/  reset-password/
+  auth/confirm/route.ts               email links (password reset) land here
+  complete-profile/                   forces a phone number (US-28)
+  no-agency/                          signed in, but not in any agency
+  invite/[token]/                     accept an invitation
+  api/test-email/route.ts             development-only email check
 
-organizations         id, name, slug, logo_url, accent_color, is_active, created_at
+  (agency)/                           staff area, sidebar layout
+    layout.tsx                        requireStaff() + sidebar
+    dashboard/                        US-24
+    tasks/                            list (US-07), new/, [id]/edit/, board/ (US-08)
+      actions.ts                      createTask, updateTask, archiveTask
+      options.ts                      loadTaskFormOptions (projects + staff)
+      board/actions.ts                moveTask (status rules)
+    deliverables/                     list, [id]/ history, [id]/upload/
+    messages/                         project messages + postMessage action
+    team/                             members, phones, invite/
+    profile/
 
-client_companies      id, org_id, company_name, contact_email, contact_phone,
-                      is_archived, created_at
+  (client)/                           client portal, tabs layout
+    layout.tsx                        requireClient() + agency name + tabs
+    portal/                           home (their projects + waiting reviews)
+      projects/[id]/                  US-23
+      deliverables/[id]/              US-14/15/16 review + actions
+      messages/                       US-18
+      profile/
 
-memberships           id, org_id, user_id, role, client_id, is_active, created_at
-                      role: 'owner' | 'manager' | 'employee' | 'client'
-                      client_id is required when role = 'client', null otherwise
+components/
+  ui/                                 shadcn components (button, input, table …)
+  agency-nav.tsx  portal-nav.tsx      menus
+  task-form.tsx   task-board.tsx      tasks
+  upload-form.tsx version-status.tsx  version-history.tsx   deliverables
+  message-thread.tsx  live-refresh.tsx                      messages
+  profile-form.tsx
 
-invitations           id, org_id, email, role, client_id, token, status,
-                      invited_by, expires_at, accepted_at, created_at
-                      status: 'pending' | 'accepted' | 'revoked' | 'expired'
+lib/
+  supabase.ts           server database client
+  supabase-browser.ts   browser database client ('use client' files only)
+  auth.ts               who is signed in, role checks, redirects
+  permissions.ts        what each role may do
+  task-status.ts        task statuses and allowed moves
+  storage.ts            file limits, allowed types, signed download links
+  email.ts              sending email (server only)
+  validation.ts         phone number checks
+  utils.ts              cn() class helper
 
-projects              id, org_id, client_id, name, description, status,
-                      start_date, due_date, included_revision_rounds,
-                      show_assignee_to_client, meeting_link, is_archived, created_at
-                      status: 'planning' | 'in_progress' | 'in_review' |
-                              'blocked' | 'completed' | 'archived'
-
-project_members       id, project_id, user_id, created_at
-
-tasks                 id, org_id, project_id, title, description, status, priority,
-                      assignee_id, due_date, position, client_visible,
-                      is_archived, created_by, created_at
-                      status:   'todo' | 'in_progress' | 'in_review' | 'blocked' | 'done'
-                      priority: 'low' | 'medium' | 'high' | 'urgent'
-
-task_comments         id, org_id, task_id, author_id, body, internal_only, created_at
-
-deliverables          id, org_id, project_id, task_id, title, created_at
-
-deliverable_versions  id, org_id, deliverable_id, version_no, submitted_by,
-                      submission_note, approval_status, submitted_at, created_at
-                      approval_status: 'draft' | 'submitted' | 'changes_requested'
-                                     | 'approved' | 'superseded'
-
-version_files         id, org_id, version_id, storage_path, file_name,
-                      mime_type, size_bytes, created_at
-
-approvals             id, org_id, version_id, actor_id, decision, note, created_at
-                      decision: 'approved' | 'changes_requested'
-                      note is REQUIRED when decision = 'changes_requested'
-
-messages              id, org_id, project_id, author_id, body, internal_only, created_at
-
-activity_log          id, org_id, project_id, actor_id, verb, entity_type,
-                      entity_id, meta, client_visible, created_at
-
-time_entries          id, org_id, task_id, user_id, entry_date, minutes, note, created_at
-
-checkins              id, org_id, user_id, entry_date, did, doing, blockers, created_at
-
-notifications         id, org_id, user_id, type, payload, is_urgent, read_at, created_at
-
-notification_preferences  user_id, daily_digest
-
-webhook_endpoints     id, org_id, url, events, is_active
+supabase/migrations/    database changes, run in order (section 6)
+docs/                   test cases, screenshots
 ```
 
-**Telephone numbers (US-28).** `profiles.phone` is required for every user in all four roles, but the column allows null, because accounts created before the requirement have none. The application enforces it: a signed-in user with no number is sent to `/complete-profile` and can't go anywhere else until they save one. `client_companies.contact_phone` is optional. Check both with `isValidPhone()` from `lib/validation.ts` before saving.
+---
 
-`profiles.phone` **can't be selected directly** — the column is withheld so clients can't read staff numbers. Use these instead:
+## 6. Database
+
+Supabase Postgres. Every agency-owned table has an **`org_id`** (the
+agency). All ids are `uuid`. Timestamps are `timestamptz`, dates are `date`.
+
+### Tables
+
+```
+profiles                one per user (id = auth user id)
+  id, full_name, phone*, avatar_url, timezone, is_platform_admin, created_at
+  * phone can't be selected directly — see "Phone numbers" below
+
+organizations           an agency
+  id, name, slug, logo_url, accent_color, is_active, created_at
+
+memberships             a user's role in an agency
+  id, org_id, user_id, role, client_id, is_active, created_at
+  role: owner | manager | employee | client
+  client_id: the client company, only when role = client
+
+invitations             pending invites
+  id, org_id, email, role, client_id, token, status, invited_by,
+  expires_at, accepted_at, created_at
+  status: pending | accepted | revoked | expired
+
+client_companies        the agency's clients
+  id, org_id, company_name, contact_email, contact_phone, is_archived, created_at
+
+projects
+  id, org_id, client_id, name, description, status, start_date, due_date,
+  included_revision_rounds, show_assignee_to_client, meeting_link,
+  is_archived, created_at
+  status: planning | in_progress | in_review | blocked | completed | archived
+
+project_members         who is on a project (used for CLIENT access)
+  id, project_id, user_id, created_at
+
+tasks
+  id, org_id, project_id, title, description, status, priority, assignee_id,
+  due_date, position, client_visible (default false), is_archived,
+  created_by, created_at
+  status:   todo | in_progress | in_review | blocked | done
+  priority: low | medium | high | urgent
+
+task_comments           (not used yet — US-11)
+  id, org_id, task_id, author_id, body, internal_only (default true), created_at
+
+deliverables            a piece of work for a project
+  id, org_id, project_id, task_id, title, created_at
+
+deliverable_versions    each upload round (v1, v2 …)
+  id, org_id, deliverable_id, version_no, submitted_by, submission_note,
+  approval_status, submitted_at, created_at
+  approval_status: draft | submitted | changes_requested | approved | superseded
+
+version_files           files in a version (stored in Storage)
+  id, org_id, version_id, storage_path, file_name, mime_type, size_bytes, created_at
+
+approvals               client decisions on a version
+  id, org_id, version_id, actor_id, decision, note, created_at
+  decision: approved | changes_requested   (note required for changes)
+
+messages                project conversation
+  id, org_id, project_id, author_id, body, internal_only (default true), created_at
+
+activity_log            (not used yet — US-19)
+  id, org_id, project_id, actor_id, verb, entity_type, entity_id, meta,
+  client_visible, created_at
+
+time_entries            (not used yet — US-21)
+  id, org_id, task_id, user_id, entry_date, minutes, note, created_at
+
+checkins                (not used)
+  id, org_id, user_id, entry_date, did, doing, blockers, created_at
+
+notifications           (not used yet)
+  id, org_id, user_id, type, payload, is_urgent, read_at, created_at
+
+notification_preferences  (not used yet — US-20 digest, US-26)
+  user_id, daily_digest (default true)
+
+webhook_endpoints       (not used)
+  id, org_id, url, events, is_active
+```
+
+**Relationships:** an agency has many memberships, client companies and
+projects. A client company has many projects. A project has many tasks,
+deliverables and messages. A deliverable has many versions; a version has
+many files and approvals.
+
+**Foreign key names you'll need in joins:** tasks has two links to
+profiles, so name the one you want:
+`assignee:profiles!tasks_assignee_id_fkey(full_name)`.
+
+### Who can see what (row-level security)
+
+The database itself enforces access with RLS policies on **every** table.
+A query can only ever return rows the signed-in person is allowed to see —
+even if the code forgets a filter. Still add `.eq('org_id', membership.orgId)`
+on staff queries for clarity.
+
+- Staff see everything in their own agency.
+- Clients see only projects they're a member of (`project_members`), and
+  within them only: tasks with `client_visible = true`, messages and
+  comments with `internal_only = false`, and deliverable versions that
+  have been sent (never drafts).
+- Clients never see `client_companies`, `time_entries`, other clients'
+  projects or any other agency.
+- Only owners and managers can create or edit projects, clients and task
+  assignments; any staff member can create a task for themselves.
+- Task status can be changed by an admin or the task's assignee.
+
+Helper functions used by the policies (you can call some yourself):
+
+| Function | Returns |
+|---|---|
+| `my_org_ids()` | agencies the user belongs to |
+| `is_staff(org)` / `is_admin_of(org)` | is the user staff / owner-or-manager there |
+| `my_project_ids()` | projects the user may see (all agency projects for staff; member projects for clients) |
+| `is_client_on(project)` | is the user a client on that project |
+
+### Functions the app calls with `supabase.rpc(...)`
+
+| Function | What it does | Added in |
+|---|---|---|
+| `create_agency(...)` | registers an agency + owner membership | 005 |
+| `my_phone()` | your own phone number | 006 |
+| `member_phones(p_org)` | team phone numbers (empty for clients) | 006 |
+| `set_member_phone(p_org, p_user, p_phone)` | owner edits someone's phone | 006 |
+| `get_invitation(p_token)` | invitation details on the accept page | 007 |
+| `accept_invitation(p_token)` | joins the agency; clients auto-added to company projects | 007 |
+| `project_client_emails(p_project)` | client emails for review notifications | 008 |
+| `version_agency_emails(p_version)` | agency emails for decision notifications | 008 |
+| `review_version(p_version, p_decision, p_note)` | client approves / requests changes | 009 |
+| `member_email(p_org, p_user)` | a staff member's email, for assignment emails (admins only) | 012 |
+
+**Users' email addresses live in Supabase Auth, not in a table.** To email
+someone, use one of the functions above, or add a new one in a migration.
+
+### Phone numbers (US-28)
+
+`profiles.phone` is required for every user (enforced by the app at
+`/complete-profile`). The column **can't be selected directly** so clients
+can't read staff numbers:
 
 ```ts
-// your own number (null = still needs adding)
-const { data: phone } = await supabase.rpc('my_phone')
-
-// everyone's numbers in an agency, for the Team page — empty for clients
-const { data } = await supabase.rpc('member_phones', { p_org: membership.orgId })
-
-// save your own number
-await supabase.from('profiles').update({ phone }).eq('id', user.id)
-
-// owner changes another member's number
-await supabase.rpc('set_member_phone', { p_org: membership.orgId, p_user: memberId, p_phone: phone })
+const { data: phone } = await supabase.rpc('my_phone')                         // own number
+const { data } = await supabase.rpc('member_phones', { p_org: membership.orgId }) // team numbers
+await supabase.from('profiles').update({ phone }).eq('id', user.id)            // save own
 ```
 
-**Never `select('*')` on `profiles`** — it fails, because `*` includes the withheld column. Name the columns you need: `profiles(full_name, avatar_url)`.
+**Never `select('*')` from `profiles`** — it fails. Name the columns:
+`profiles(full_name)`. Validate any phone with `checkPhone()` from
+`lib/validation.ts`. `client_companies.contact_phone` is optional.
 
-**Relationships:** one organization has many memberships, client companies and projects. One client company has many projects. One project has many tasks and deliverables. One deliverable has many versions. One version has many files and review decisions.
+### File storage
+
+Private Storage bucket **`deliverables`** (25 MB per file, 100 MB per
+version). Path: `{org_id}/{deliverable_id}/{upload_id}/{file name}`.
+Files upload from the browser straight to Storage, then a server action
+records the version. Downloads use 15-minute signed links
+(`signedUrls()` in `lib/storage.ts`).
+
+### Migrations (all have been run in Supabase)
+
+| File | What it did |
+|---|---|
+| `001_schema.sql` | all tables, enums, new-user trigger |
+| `002_rls.sql` | security policies + helper functions |
+| `003_seed.sql` | test agencies and accounts |
+| `004_performance.sql` | faster policies, indexes |
+| `005_create_agency.sql` | `create_agency()` for registration |
+| `006_phone.sql` | phone numbers + phone functions |
+| `007_invitations.sql` | invitation functions |
+| `008_storage.sql` | file bucket, storage rules, notification email functions |
+| `009_review.sql` | `review_version()`, staff-only version edits |
+| `010_messages.sql` | stricter message rules (clients can't post internal) |
+| `011_realtime.sql` | messages added to Realtime |
+| `012_task_email.sql` | `member_email()` |
+
+**To change the database:** create the next file
+(`013_something.sql`), make it safe to run twice (`if not exists`,
+`create or replace`, `drop policy if exists`), and send it to Moiz to run
+in Supabase. Never edit an old migration.
 
 ---
 
-## 5. The access model
+## 7. Task status rules (SRS 7.3)
 
-Access is enforced by Postgres row-level security, not by application code. A query that forgets to filter by agency returns nothing from other tenants — the database refuses it.
+| From | Can move to | Who |
+|---|---|---|
+| To Do | In Progress, Blocked | assignee or admin |
+| In Progress | In Review, Blocked, To Do | assignee or admin |
+| In Review | Done, In Progress | **admin only** (manager sign-off) |
+| Blocked | To Do, In Progress | assignee or admin |
+| Done | nothing — final | — |
 
-What that means for you:
-
-- **You don't need to filter by `org_id` manually in most queries.** RLS does it. Filter anyway where it makes the query clearer, but never rely on it as the only protection.
-- **Clients see tasks only when `client_visible = true`.**
-- **Clients never see** `task_comments` or `messages` where `internal_only = true`.
-- **Clients never see** a `deliverable_versions` row with `approval_status = 'draft'`.
-- **Clients never see** `time_entries`, `checkins`, `client_companies` or any other agency's data.
-- **Only `owner` and `manager` can invite people** or create projects.
-- **Visibility defaults to internal** — `client_visible` defaults to `false`, `internal_only` defaults to `true`.
-- **Telephone numbers:** a user always sees and edits their own. Anyone else's number is visible only to owner, manager and employee of the same agency — never to a client, and never in the activity feed, notifications or logs. The database enforces this: the column can't be selected directly, and `member_phones()` returns nothing to a client. See the telephone note in section 4.
+Always use `lib/task-status.ts` (`moveProblem()`, `TASK_STATUSES`,
+`TASK_STATUS_LABELS`) — never copy these rules. To change a status, call
+`moveTask(taskId, newStatus)` from `app/(agency)/tasks/board/actions.ts`.
 
 ---
 
-## 6. The lib API
+## 8. Code to reuse
 
-Import these rather than writing your own.
-
-### `lib/supabase.ts`
+### Database clients
 
 ```ts
-import { createClient } from '@/lib/supabase-browser'   // client components ('use client')
-import { createServerSupabase } from '@/lib/supabase'   // server components & actions
-
+// server components and server actions
+import { createServerSupabase } from '@/lib/supabase'
 const supabase = await createServerSupabase()
+
+// 'use client' components only
+import { createClient } from '@/lib/supabase-browser'
 ```
 
-### `lib/auth.ts`
+### Who is signed in — `lib/auth.ts`
 
 ```ts
-import {
-  getCurrentUser,       // CurrentUser | null
-  getMemberships,       // Membership[]
-  getActiveMembership,  // Membership | null
-  requireUser,          // redirects to /login if signed out
-  requireMembership,    // { user, membership }
-  requireStaff,         // { user, membership } — redirects clients to /portal
-  requireAdmin,         // { user, membership } — owner or manager only
-  requirePlatformAdmin, // CurrentUser — platform admins only
-} from '@/lib/auth'
+import { requireStaff, requireAdmin, requireClient, requireMembership } from '@/lib/auth'
+
+const { user, membership } = await requireStaff()   // staff only; clients go to /portal
+// requireAdmin()  → owner/manager only
+// requireClient() → clients only
+// requireMembership() → any role
+
+user:       { id, email, fullName, phone, phoneMissing, timezone }
+membership: { id, orgId, orgName, orgSlug, role, clientId }
 ```
 
-Types:
+### Permissions — `lib/permissions.ts`
 
-```ts
-type CurrentUser = {
-  id: string
-  email: string
-  fullName: string | null
-  phone: string | null      // added with US-28 — read through my_phone()
-  avatarUrl: string | null
-  isPlatformAdmin: boolean
-}
+`isStaff`, `isClient`, `isAdmin`, `canInviteUsers`, `canManageMembers`
+(owner only), `canCreateProject`, `canEditProject`, `canManageClients`,
+`canAssignToProject`, `canSetClientVisibility`, `canCreateTask`,
+`canAssignTask`, `canUpdateTaskStatus`, `canUploadDeliverable`,
+`canLogTime`, `canViewTeamWorkload`, `canViewTimeReports`,
+`canEditAgencySettings`, `ROLE_LABELS`. Each takes a role and returns
+true / false. Use them to show or hide buttons **and** re-check inside
+server actions.
 
-type Membership = {
-  id: string
-  orgId: string
-  orgName: string
-  orgSlug: string
-  role: 'owner' | 'manager' | 'employee' | 'client'
-  clientId: string | null
-}
-```
-
-### `lib/permissions.ts`
-
-```ts
-import {
-  isStaff, isClient, isAdmin,
-  canInviteUsers, canManageMembers, canRevokeInvitation,
-  canCreateProject, canEditProject, canArchiveProject,
-  canManageClients, canAssignToProject,
-  canSetClientVisibility,
-  canCreateTask, canAssignTask, canUpdateTaskStatus,
-  canUploadDeliverable, canSubmitForReview, canApproveDeliverable,
-  canLogTime, canViewTeamWorkload, canViewTimeReports,
-  canEditAgencySettings, canManageWebhooks,
-  landingPathForRole,
-  ROLE_LABELS, INVITABLE_ROLES,
-  type MemberRole,
-} from '@/lib/permissions'
-```
-
-All take a `MemberRole` and return a boolean. Use them to hide or disable UI. They are convenience, not security — RLS is what actually enforces access.
-
-### `lib/email.ts` — server only
+### Email — `lib/email.ts` (server only)
 
 ```ts
 import { sendEmail, emailLayout, emailButton } from '@/lib/email'
-
-const result = await sendEmail({
-  to: 'person@example.com',
-  subject: 'You are invited to Northline Creative Collective',
-  html: emailLayout(`<p>You have been invited to join.</p>${emailButton('Accept invitation', url)}`),
+await sendEmail({
+  to: email,
+  subject: 'New task for you: Logo concepts',
+  html: emailLayout(`<p>…</p>${emailButton('Open', url)}`),   // emailButton(label, url)
 })
-
-if (!result.ok) {
-  // the email failed; log it, but don't fail the whole action
-}
 ```
 
-`sendEmail` never throws — it returns `{ ok: true }` or `{ ok: false, error }`. Never import this file into a client component: it holds the email credentials.
+`sendEmail` never throws; it returns `{ ok }`. Escape any user text you
+put into the HTML. Links use `process.env.NEXT_PUBLIC_SITE_URL`.
 
-### `lib/validation.ts`
+### Validation — `lib/validation.ts`
 
-```ts
-import { isValidPhone } from '@/lib/validation'
+`checkPhone(value)` → `{ ok: true, phone }` or `{ ok: false, error }`.
 
-isValidPhone('+92 300 1234567')   // true
-isValidPhone('12345')             // false — too short
-```
-
-A valid number is 7 to 20 characters: digits, an optional leading `+`, and spaces or dashes. Use it in every server action that saves a phone number, and show the error under the field.
-
----
-
-## 7. The standard page pattern
-
-Every protected agency page starts the same way:
+### The standard page
 
 ```tsx
 import { requireStaff } from '@/lib/auth'
@@ -330,15 +483,21 @@ import { createServerSupabase } from '@/lib/supabase'
 import { canCreateProject } from '@/lib/permissions'
 import { Button } from '@/components/ui/button'
 
-export default async function ProjectsPage() {
-  const { user, membership } = await requireStaff()
+export default async function ProjectsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; saved?: string }>
+}) {
+  const { membership } = await requireStaff()
+  const { error, saved } = await searchParams
   const supabase = await createServerSupabase()
 
   const { data: projects } = await supabase
     .from('projects')
     .select('id, name, status, due_date, client_companies(company_name)')
+    .eq('org_id', membership.orgId)
     .eq('is_archived', false)
-    .order('due_date', { ascending: true })
+    .order('due_date')
 
   return (
     <div className="space-y-6">
@@ -346,144 +505,109 @@ export default async function ProjectsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
         {canCreateProject(membership.role) && <Button>New project</Button>}
       </div>
-
-      {/* content */}
+      {/* error / saved message, empty state, table */}
     </div>
   )
 }
 ```
 
-Use `requireAdmin()` instead of `requireStaff()` on pages only owners and managers should reach. Use `requireUser()` on the client portal pages.
+### The standard server action
 
-### Reference implementation
+```ts
+'use server'
+import { redirect } from 'next/navigation'
+import { requireAdmin } from '@/lib/auth'
+import { createServerSupabase } from '@/lib/supabase'
 
-`app/(agency)/team/page.tsx` is the worked example. Open it and follow its structure rather than inventing your own — page header, section headings, empty states, permission guards and table layout are all there.
+export async function createProject(formData: FormData) {
+  const { membership } = await requireAdmin()          // 1. check the role
+  const name = String(formData.get('name') ?? '').trim()
+  if (!name) redirect('/projects/new?error=' + encodeURIComponent('Give the project a name'))
 
-Paste that file into your AI along with this document and your card description. A real example from the codebase produces far more consistent output than instructions alone.
+  const supabase = await createServerSupabase()
+  const { error } = await supabase
+    .from('projects')
+    .insert({ org_id: membership.orgId, name })        // 2. always set org_id
+  if (error) redirect('/projects/new?error=' + encodeURIComponent('Could not create the project'))
 
-Also read `app/(agency)/layout.tsx` to see how the workspace shell wraps every page, and `app/(agency)/team/loading.tsx` for the skeleton pattern every list page should have.
-
----
-
-## 8. Layout structure
-
-### Agency workspace — `app/(agency)/layout.tsx`
-
-- **Top bar:** "AgencyHub" on the left; Search, Help, Profile on the right. Profile opens `/profile`
-- **Left sidebar, fixed:** Dashboard · Clients · Projects · Tasks · Deliverables · Messages · Activity · Reports · Team · Settings
-- Active item is highlighted
-- **Main content** to the right of the sidebar
-
-### Client portal — `app/(client)/layout.tsx`
-
-Deliberately different, and this matters:
-
-- **Top bar shows the AGENCY'S NAME**, not "AgencyHub"
-- **No sidebar.** Horizontal tabs only: Home · Projects · Messages
-- A Profile link in the top bar opens `/portal/profile`
-- No internal terminology, no agency navigation
-- Must be fully usable at 360px width
-
-### Auth pages
-
-- **No navigation at all.** Centred card on an empty background
-- Applies to login, register, invitation acceptance, forgot and reset password, and `/complete-profile`
-- Card contains: "AgencyHub" wordmark, a heading, the fields, one primary button, and secondary links below
-
----
-
-## 9. Visual direction
-
-Plain, quiet, functional. Think Supabase or Linear — not a marketing site.
-
-- **Neutral backgrounds**, subtle borders, generous whitespace
-- **One accent colour**, used only for primary actions and active nav
-- **Plain readable type.** The font is set once in `app/globals.css` — don't add fonts
-- **No gradients, no shadows beyond a hairline border, no decorative icons**
-- Cards are a 1px border and a small radius, not a drop shadow
-
-**Use the semantic Tailwind tokens, never raw colours:**
-
-```
-bg-background      page background
-bg-card            card surfaces
-text-foreground    primary text
-text-muted-foreground   secondary text
-border-border      all borders
-bg-primary         primary buttons
-bg-muted           subtle fills, table headers
+  redirect('/projects?saved=' + encodeURIComponent('Project created'))  // 3. no revalidatePath
+}
 ```
 
-Never write `bg-slate-50` or `bg-[#1F3864]`. The tokens handle light and dark mode automatically; raw colours break it.
-
-**Standard spacing:** `space-y-6` between page sections, `p-6` inside cards, `gap-4` in grids.
-
----
-
-## 10. Available components
-
-In `components/ui`, import as `@/components/ui/<name>`:
-
-`button` · `input` · `label` · `card` · `table` · `dialog` · `dropdown-menu` · `select` · `textarea` · `badge` · `avatar` · `separator` · `sonner`
-
-**Never write a raw `<button>`, `<input>`, `<select>` or `<table>`.** Use these. If you need a component that isn't listed, ask Moiz to add it rather than building your own.
-
-Use `sonner` for toasts: `import { toast } from 'sonner'`.
+**Best examples to copy from:** `app/(agency)/tasks/` (list with filters,
+form, actions, validation) and `app/(agency)/deliverables/`.
 
 ---
 
-## 11. Required states
+## 9. Look and feel
 
-Every list page needs all three. They get forgotten otherwise.
+Plain, quiet, functional — like Linear or Supabase. Match the screenshots
+in section 2.
 
-**Loading** — a `loading.tsx` beside `page.tsx`, with skeleton rows matching the real layout.
-
-**Empty** — centred in a bordered card: one line saying what's missing, one line saying what to do, and the primary action button. Example: "No projects yet." / "Create your first project to get started." / `[New project]`
-
-**Error** — plain language, what happened and what to do. Never expose a raw database error.
-
----
-
-## 12. Conventions
-
-- **Dates:** store as `date` or `timestamptz`; display as "12 Nov 2026"
-- **Buttons:** verb first — "New project", "Invite member", "Submit for review"
-- **Headings:** sentence case, not Title Case
-- **Destructive actions** always open a confirmation dialog stating what will happen
-- **Forms:** use server actions, validate on the server, show errors inline under the field
-- **Never trust the client** — re-check permissions on the server even if the UI hides the button
-
----
-
-## 13. Git workflow
-
-```
-git checkout main
-git pull
-git checkout -b your-card-name
-# ... work ...
-git add .
-git commit -m "What you did"
-git push -u origin your-card-name
-```
-
-Then open a pull request on GitHub and post the link in the group chat. **Never push to `main`. Never merge your own PR.**
+- Components from `components/ui` only: `button`, `input`, `label`,
+  `textarea`, `select`, `card`, `table`, `badge`, `dialog`,
+  `dropdown-menu`, `avatar`, `separator`, `sonner`. (A styled native
+  `<select>` is fine in forms, as in `components/task-form.tsx`.)
+- Colours only through tokens: `bg-background`, `bg-muted`, `text-foreground`,
+  `text-muted-foreground`, `border-border`, `text-destructive`. Never raw
+  colours like `bg-slate-50`.
+- Page title: `text-2xl font-semibold tracking-tight`. Sections:
+  `space-y-6`. Lists: a bordered box with rows, or the `table` component.
+- Every list needs an **empty state** ("No projects yet.") and errors in
+  plain words — never a raw database error.
+- Dates shown like "12 Nov"; headings in sentence case; buttons start with
+  a verb ("New project").
+- **Client portal:** no sidebar, tabs only (Home · Messages · Profile), the
+  agency's name at the top, no internal words, must work on a phone.
 
 ---
 
-## 14. Test accounts
+## 10. Rules
 
-Seeded in the database. Password for all six: `123456`
+1. Only edit files in your own area (see `TEAM_GUIDE.md`). Need a change
+   elsewhere? Ask the owner.
+2. Check the role in **every** server action, even if the button is hidden.
+3. Always set `org_id` on inserts. Never trust ids sent from the browser
+   without checking they belong to this agency.
+4. New things a client could see default to **Internal**.
+5. Archive, don't delete (`is_archived = true`) for projects, tasks and clients.
+6. No `revalidatePath()` before `redirect()`.
+7. `'use client'` files import from `@/lib/supabase-browser`, never
+   `@/lib/supabase` or `@/lib/email`.
+8. Database changes only through a new migration file, run by Moiz.
+9. `npm run build` must pass before every push.
+10. Never put `.env.local`, passwords or keys into an AI or into git.
 
-| Email | Role | Agency |
+---
+
+## 11. Environment (`.env.local`)
+
+| Name | What | Who has it |
 |---|---|---|
-| owner@northline.test | owner (also platform admin) | Northline |
-| manager@northline.test | manager | Northline |
-| employee@northline.test | employee | Northline |
-| client@northline.test | client (Northstar Ltd) | Northline |
-| owner@brightside.test | owner | Brightside |
-| client@brightside.test | client (Meridian Health) | Brightside |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project address | everyone, Vercel |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public key | everyone, Vercel |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` on laptops; the live address on Vercel | everyone, Vercel |
+| `GMAIL_USER` | the Gmail the app sends from | Moiz, Vercel |
+| `GMAIL_APP_PASSWORD` | that Gmail's app password | Moiz, Vercel |
 
-None of these accounts has a phone number yet. Once US-28 is merged, each will be asked for one at first sign-in — enter any valid number, such as `+92 300 0000001`.
+Without the two Gmail values the app still works; it just doesn't send
+emails. The app does not use a Supabase service role key.
 
-Two agencies exist deliberately. Always test that a Northline user cannot see any Brightside data, and that `client@northline.test` cannot see the Urban Foods project or the task named "Internal budget note".
+---
+
+## 12. Test accounts
+
+Password for all: `123456`
+
+| Email | Role |
+|---|---|
+| `owner@northline.test` | Agency Owner (Nadia) — Northline Creative Collective |
+| `manager@northline.test` | Project Manager (Sam) |
+| `employee@northline.test` | Employee (Alex) |
+| `client@northline.test` | Client — Northstar Ltd |
+| `owner@brightside.test` | Owner of a second agency |
+| `client@brightside.test` | Client of the second agency |
+
+`.test` addresses can't receive email. First login asks for a phone
+number — any valid one works (`+92 300 0000001`). Brightside exists to
+prove that agencies can't see each other's data.

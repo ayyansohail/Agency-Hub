@@ -1,113 +1,113 @@
 # AgencyHub — Team Guide
 
-Short version. All commands go into **PowerShell** (Windows key → type
-`powershell` → Enter).
-
-If PowerShell says **"running scripts is disabled"**, use `npm.cmd`
-instead of `npm` everywhere below.
+One page. Commands go into **PowerShell** (Windows key → type `powershell`
+→ Enter). If it says **"running scripts is disabled"**, type `npm.cmd`
+instead of `npm`.
 
 ---
 
-## 1. Two ways to add your work
+## 1. First-time setup (once)
 
-### A. You have the project on your laptop (anyone writing code)
-
-Every time you work:
-
-```
-cd ~\Documents\Agency-Hub
-git pull
-```
-
-Make your changes. Then check it builds, and push:
-
-```
-npm run build
-git add .
-git commit -m "what you did"
-git push
-```
-
-- **Never push if the build shows an error.** A broken push breaks the live
-  site for everyone. Fix it or ask Moiz first.
-- If push says **rejected**, someone pushed before you. Run `git pull`,
-  then `git push` again.
-- If `git pull` says there's a **conflict**, stop and message Moiz. Don't
-  try to fix it yourself.
-
-### B. You don't have the project set up (documents, minutes, test cases)
-
-1. Open **github.com/ayyansohail/Agency-Hub**
-2. Go into the folder your file belongs in (documents go in `docs`)
-3. **Add file → Upload files** → drag your file in
-4. **Commit changes**
-
-No setup, no commands.
-
----
-
-## 2. First-time setup (only for option A, once)
-
-1. Install **Node.js LTS** from nodejs.org and **Git** from git-scm.com,
-   default options for both
-2. Then:
+1. Install **Node.js LTS** (nodejs.org) and **Git** (git-scm.com) with the
+   default options.
+2. Run:
 
 ```
 git config --global user.name "Your Name"
 git config --global user.email "your@email.com"
 cd ~\Documents
-git clone https://github.com/ayyansohail/Agency-Hub.git
-cd Agency-Hub
+git clone https://github.com/ayyansohail/agency-hub.git
+cd agency-hub
 npm install
 ```
 
-3. Save the `.env.local` file Moiz sends you into `Documents\Agency-Hub`.
-   The name must be exactly `.env.local` — Windows sometimes adds `.txt`.
-4. Run `npm run dev` and open **http://localhost:3000**. Ctrl+C stops it.
+3. In the `agency-hub` folder, create a file named exactly **`.env.local`**
+   (not `.env.local.txt`) with the 3 lines Moiz sends you:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+```
+
+4. Run `npm run dev` and open **http://localhost:3000**. `Ctrl + C` stops it.
 
 ---
 
-## 3. Who owns which files
+## 2. Every time you work
 
-Only edit your own files. If you need to change someone else's, ask them.
+```
+cd ~\Documents\agency-hub
+git pull                      ← ALWAYS first: gets everyone's latest work
+npm install                   ← only if git pull changed package.json
+npm run dev                   ← run the app while you work
+```
 
-| Person | Files |
-|---|---|
-| **Moiz** | `lib\*`, `supabase\migrations\*`, login, register, invitations, profile pages, client portal, deliverables (upload, review, version history), dashboard, tasks (`app\(agency)\tasks\` list, new, edit, board; `components\task-form.tsx`), `app\(agency)\messages\` |
-| **Bilal** | `app\(agency)\clients\`, `app\(agency)\projects\`, my-tasks view in a new `app\(agency)\tasks\mine\` folder, `app\(agency)\time\`, `app\(agency)\reports\` |
-| **Hadi** | Team page member buttons (role, deactivate, revoke), `app\(agency)\activity\`, `components\client-visibility.tsx` |
-| **Mujtaba** | Scrum Master — no code files |
-| **Ayaan** | `docs\` test cases, `.github\workflows\` |
+When you're done (stop the app with `Ctrl + C` first):
 
-### Files two people share
+```
+npm run build                 ← must finish with no red errors
+git add .
+git commit -m "US-05: clients page"
+git push
+```
 
-Agree who goes first. The second person runs `git pull` before starting.
+- **Build fails? Don't push.** A broken push breaks the live site for
+  everyone. Fix it, or ask your AI with the error message.
+- **Push "rejected"?** Someone pushed before you: `git pull`, then `git push`.
+- **`git pull` says "conflict"?** Stop and message Moiz. Don't guess.
 
-| File | Who | Who goes first |
+**Only documents (test cases, minutes)?** No setup needed: on
+github.com/ayyansohail/agency-hub open the `docs` folder → **Add file →
+Upload files** → **Commit changes**.
+
+---
+
+## 3. Using an AI (ChatGPT, Codex, Claude, Copilot …)
+
+1. `git pull` first, so the AI works on the latest code.
+2. Give the AI **`CONTEXT.md`** plus your task. If the AI can open the
+   project folder itself (Codex, Copilot, Cursor), start with:
+   *"Read CONTEXT.md first and follow it."* If it's a chat (ChatGPT),
+   paste CONTEXT.md and one similar existing file, e.g.
+   `app\(agency)\tasks\page.tsx` and `app\(agency)\tasks\actions.ts`.
+3. Tell it your story number and your folder, e.g. *"Build US-05 in
+   app/(agency)/clients only. Don't change other files."*
+4. Run it with `npm run dev`, click through it, then build and push.
+
+Never paste **`.env.local`** or any password into an AI.
+
+---
+
+## 4. Who works where
+
+Only edit your own folders. Need something changed elsewhere? Ask the owner.
+
+| Person | Stories left | Folders |
 |---|---|---|
-| `app\(agency)\team\page.tsx` | Moiz, Hadi | Moiz (already done) |
-| `app\(agency)\projects\[id]\page.tsx` | Bilal, Hadi | Bilal's page first |
-| `lib\task-status.ts` | Moiz (made it), Bilal (my-tasks view uses it) | Already done — import it, don't copy it |
+| **Bilal** | US-05 clients + projects (with company phone and meeting link), US-10 my tasks, US-21 time, US-22 workload | `app\(agency)\clients\`, `app\(agency)\projects\`, `app\(agency)\tasks\mine\`, `app\(agency)\time\`, `app\(agency)\reports\` |
+| **Hadi** | US-04 member management, US-06 client visibility, US-19 activity feed | member buttons on `app\(agency)\team\page.tsx`, `components\client-visibility.tsx`, `app\(agency)\activity\` |
+| **Moiz** | US-20 daily digest; database changes | `lib\`, `supabase\migrations\`, everything already built |
+| **Ayaan** | Test cases for every story | `docs\` |
+| **Mujtaba** | Scrum Master | — |
 
----
+US-09 calendar, US-11 comments, US-26 and US-27: check Trello for the owner.
 
-## 4. Before asking an AI for code
-
-Paste in **`CONTEXT.md`** and **`app\(agency)\team\page.tsx`** along with
-your task. Without them the AI invents its own table names and the code
-won't work with ours.
+**Shared files:** `lib\task-status.ts` and everything in `lib\` belong to
+Moiz — import them, don't edit them. Bilal goes first on
+`app\(agency)\projects\[id]\`; Hadi adds his visibility controls after
+pulling.
 
 ---
 
 ## 5. Rules
 
-- **Never** commit or share `.env.local`, and never paste it into any AI.
-- **Never** `select('*')` from `profiles` — it fails. Name the columns.
-- Build before every push.
-- A database change goes in a new file in `supabase\migrations\`, named with
-  the next free number. Tell Moiz before running it in Supabase.
-- In a `'use client'` component, import `createClient` from
-  `@/lib/supabase-browser`, not `@/lib/supabase`.
+1. `git pull` before you start, `npm run build` before you push.
+2. Never commit or share `.env.local`; never paste it into an AI.
+3. Database change needed? Ask your AI for a new file in
+   `supabase\migrations\` with the next number (013, 014 …) and send it to
+   Moiz. Don't run SQL in Supabase yourself.
+4. Don't rebuild something that's already listed as built in CONTEXT.md.
 
 ---
 
@@ -124,8 +124,4 @@ Password for all: `123456`
 | `owner@brightside.test` | Owner of a second agency |
 | `client@brightside.test` | Client of the second agency |
 
-Each account asks for a phone number the first time you log in. Enter any
-valid number, such as `+92 300 0000001`.
-
-Brightside exists on purpose: a Northline account must never see anything
-of Brightside's, and the other way round.
+First login asks for a phone number — enter any, e.g. `+92 300 0000001`.
