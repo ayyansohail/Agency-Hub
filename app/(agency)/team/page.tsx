@@ -9,6 +9,8 @@ import {
   type MemberRole,
 } from '@/lib/permissions'
 import { updateMemberPhone } from './actions'
+import { changeMemberRole, deactivateMember, revokeInvitation } from './member-actions'
+import { ConfirmButton } from './confirm-button'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -42,6 +44,9 @@ import {
  * Note on phone numbers (US-28): profiles.phone can't be selected
  * directly. member_phones() returns them, and only to staff of this
  * agency (NFR-SEC-09). Only the owner sees the edit box.
+ *
+ * US-04: the owner also sees a role dropdown, a Deactivate button and a
+ * Revoke button on pending invitations (see member-actions.ts).
  */
 
 function formatDate(value: string | null) {
@@ -84,9 +89,11 @@ export default async function TeamPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>
 }) {
-  const { membership } = await requireStaff()
+  const { user, membership } = await requireStaff()
   const { error, saved } = await searchParams
   const canEditPhones = canManageMembers(membership.role)
+  // US-04: only the owner can change roles, deactivate and revoke.
+  const canManage = canManageMembers(membership.role)
   const supabase = await createServerSupabase()
 
   // RLS already limits memberships to this user's agencies, but filtering
@@ -194,6 +201,7 @@ export default async function TeamPage({
                     .join('')
                     .slice(0, 2)
                     .toUpperCase()
+                  const isSelf = member.user_id === user.id
 
                   return (
                     <TableRow key={member.id}>
@@ -208,7 +216,36 @@ export default async function TeamPage({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <RoleBadge role={member.role} />
+                        {canManage &&
+                        member.is_active &&
+                        member.role !== 'client' &&
+                        !isSelf ? (
+                          <form
+                            action={changeMemberRole}
+                            className="flex items-center gap-2"
+                          >
+                            <input
+                              type="hidden"
+                              name="membershipId"
+                              value={member.id}
+                            />
+                            <select
+                              name="role"
+                              defaultValue={member.role}
+                              aria-label={`Role for ${name}`}
+                              className="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                            >
+                              <option value="owner">{ROLE_LABELS.owner}</option>
+                              <option value="manager">{ROLE_LABELS.manager}</option>
+                              <option value="employee">{ROLE_LABELS.employee}</option>
+                            </select>
+                            <Button type="submit" size="sm" variant="outline">
+                              Save
+                            </Button>
+                          </form>
+                        ) : (
+                          <RoleBadge role={member.role} />
+                        )}
                       </TableCell>
                       <TableCell>
                         {canEditPhones ? (
@@ -249,13 +286,29 @@ export default async function TeamPage({
                         {formatDate(member.created_at)}
                       </TableCell>
                       <TableCell className="text-right">
-                        {member.is_active ? (
-                          <span className="text-sm text-muted-foreground">
-                            Active
-                          </span>
-                        ) : (
-                          <Badge variant="outline">Inactive</Badge>
-                        )}
+                        <div className="flex items-center justify-end gap-3">
+                          {member.is_active ? (
+                            <span className="text-sm text-muted-foreground">
+                              Active
+                            </span>
+                          ) : (
+                            <Badge variant="outline">Inactive</Badge>
+                          )}
+                          {canManage && member.is_active && !isSelf && (
+                            <form action={deactivateMember}>
+                              <input
+                                type="hidden"
+                                name="membershipId"
+                                value={member.id}
+                              />
+                              <ConfirmButton
+                                message={`Deactivate ${name}? They will lose access to ${membership.orgName}.`}
+                              >
+                                Deactivate
+                              </ConfirmButton>
+                            </form>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -288,6 +341,9 @@ export default async function TeamPage({
                     <TableHead>Sent</TableHead>
                     <TableHead>Expires</TableHead>
                     <TableHead>Invite link</TableHead>
+                    {canManage && (
+                      <TableHead className="text-right">Actions</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -313,6 +369,22 @@ export default async function TeamPage({
                           aria-label={`Invite link for ${invite.email}`}
                         />
                       </TableCell>
+                      {canManage && (
+                        <TableCell className="text-right">
+                          <form action={revokeInvitation}>
+                            <input
+                              type="hidden"
+                              name="invitationId"
+                              value={invite.id}
+                            />
+                            <ConfirmButton
+                              message={`Revoke the invitation for ${invite.email}? The link will stop working.`}
+                            >
+                              Revoke
+                            </ConfirmButton>
+                          </form>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

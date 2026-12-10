@@ -17,10 +17,13 @@ const NAV_ITEMS = [
   { href: '/projects', label: 'Projects' },
   // The task list; the board (/tasks/board) is linked from it.
   { href: '/tasks', label: 'Tasks' },
+  { href: '/tasks/mine', label: 'My Tasks' },
+  { href: '/time', label: 'Time Tracking' },
   { href: '/deliverables', label: 'Deliverables' },
   { href: '/messages', label: 'Messages' },
   { href: '/activity', label: 'Activity' },
   { href: '/reports', label: 'Reports' },
+  { href: '/reports/workload', label: 'Workload' },
   { href: '/team', label: 'Team' },
   { href: '/settings', label: 'Settings' },
 ]
@@ -32,7 +35,19 @@ export function AgencyNav() {
     <nav className="flex flex-col gap-0.5 p-3">
       {NAV_ITEMS.map((item) => {
         const isActive =
-          pathname === item.href || pathname.startsWith(`${item.href}/`)
+  pathname === item.href ||
+  (
+    pathname.startsWith(`${item.href}/`) &&
+    !NAV_ITEMS.some(
+      other =>
+        other.href !== item.href &&
+        other.href.startsWith(`${item.href}/`) &&
+        (
+          pathname === other.href ||
+          pathname.startsWith(`${other.href}/`)
+        )
+    )
+  )
 
         return (
           <Link

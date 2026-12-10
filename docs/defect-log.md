@@ -26,6 +26,7 @@ The page says the invitation has already been used, offers a link to sign in, an
 
 [Hosted QA report, defects and blockers](qa-us-02-us-03-us-28-2026-12-06.md#defects-and-blockers)
 
+
 ## REQ-001 Clarify whether Managers can reopen Done tasks
 
 - **Status** Open · Requirement clarification
@@ -55,3 +56,4 @@ Confirm whether **Done** is final or Project Managers may reopen completed tasks
 ### Evidence
 
 [Hosted QA report, US-08 board and status transitions](qa-us-07-us-08-2026-12-06.md#us-08-board-and-status-transitions)
+
